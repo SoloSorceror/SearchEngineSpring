@@ -1,5 +1,6 @@
 package com.searchengine.sync;
 
+import com.searchengine.autocomplete.AutocompleteEngine;
 import com.searchengine.domain.DocumentRecord;
 import com.searchengine.index.SearchIndexWriter;
 import com.searchengine.service.DocumentService;
@@ -11,7 +12,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Rebuilds the in-memory search structures from PostgreSQL on application startup.
+ * Rebuilds the in-memory search index and autocomplete Trie from PostgreSQL on application startup.
  */
 @Component
 public class StartupIndexLoader {
@@ -20,10 +21,16 @@ public class StartupIndexLoader {
 
     private final DocumentService documentService;
     private final SearchIndexWriter searchIndexWriter;
+    private final AutocompleteEngine autocompleteEngine;
 
-    public StartupIndexLoader(DocumentService documentService, SearchIndexWriter searchIndexWriter) {
+    public StartupIndexLoader(
+            DocumentService documentService,
+            SearchIndexWriter searchIndexWriter,
+            AutocompleteEngine autocompleteEngine
+    ) {
         this.documentService = documentService;
         this.searchIndexWriter = searchIndexWriter;
+        this.autocompleteEngine = autocompleteEngine;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -38,9 +45,11 @@ public class StartupIndexLoader {
         long startNanos = System.nanoTime();
         List<DocumentRecord> documents = documentService.getAllDocuments();
         searchIndexWriter.clear();
+        autocompleteEngine.clear();
         searchIndexWriter.indexAll(documents);
+        autocompleteEngine.indexAll(documents);
         double elapsedMs = (System.nanoTime() - startNanos) / 1_000_000.0;
-        log.info("Startup index rebuild completed: {} documents indexed in {} ms",
-                documents.size(), String.format("%.2f", elapsedMs));
+        log.info("Startup index rebuild completed: {} documents, {} autocomplete terms indexed in {} ms",
+                documents.size(), autocompleteEngine.getIndexedTermCount(), String.format("%.2f", elapsedMs));
     }
 }

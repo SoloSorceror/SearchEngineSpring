@@ -2,6 +2,8 @@ package com.searchengine.config;
 
 import com.searchengine.analysis.StandardTextAnalyzer;
 import com.searchengine.analysis.TextAnalyzer;
+import com.searchengine.autocomplete.AutocompleteEngine;
+import com.searchengine.autocomplete.TrieAutocompleteEngine;
 import com.searchengine.index.InMemoryInvertedIndex;
 import com.searchengine.index.SearchIndexWriter;
 import com.searchengine.ranking.Bm25Scorer;
@@ -30,6 +32,11 @@ public class SearchEngineConfig {
     }
 
     @Bean
+    public AutocompleteEngine autocompleteEngine() {
+        return new TrieAutocompleteEngine();
+    }
+
+    @Bean
     public ScoringStrategy scoringStrategy() {
         return new Bm25Scorer();
     }
@@ -41,7 +48,10 @@ public class SearchEngineConfig {
 
     @Bean
     @ConditionalOnProperty(name = "app.sync.provider", havingValue = "local", matchIfMissing = true)
-    public IndexEventBus localIndexEventBus(SearchIndexWriter searchIndexWriter) {
-        return new LocalIndexEventBus(searchIndexWriter);
+    public IndexEventBus localIndexEventBus(
+            SearchIndexWriter searchIndexWriter,
+            AutocompleteEngine autocompleteEngine
+    ) {
+        return new LocalIndexEventBus(searchIndexWriter, autocompleteEngine);
     }
 }

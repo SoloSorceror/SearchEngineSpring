@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.searchengine.autocomplete.AutocompleteEngine;
 import com.searchengine.index.SearchIndexWriter;
 import com.searchengine.persistence.DocumentEntity;
 import com.searchengine.persistence.DocumentRepository;
@@ -35,6 +36,9 @@ class DocumentControllerTest {
     @Autowired
     private SearchIndexWriter searchIndexWriter;
 
+    @Autowired
+    private AutocompleteEngine autocompleteEngine;
+
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -42,6 +46,7 @@ class DocumentControllerTest {
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
         documentRepository.deleteAll();
         searchIndexWriter.clear();
+        autocompleteEngine.clear();
     }
 
     @Test
