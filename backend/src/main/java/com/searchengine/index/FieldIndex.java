@@ -19,7 +19,7 @@ final class FieldIndex {
         totalTokenCount += tokens.size();
 
         for (String token : tokens) {
-            postings.computeIfAbsent(token, _ -> new HashMap<>())
+            postings.computeIfAbsent(token, k -> new HashMap<>())
                     .merge(docId, 1, Integer::sum);
         }
     }

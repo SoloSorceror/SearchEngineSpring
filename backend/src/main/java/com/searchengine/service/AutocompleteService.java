@@ -1,14 +1,12 @@
 package com.searchengine.service;
 
-import java.util.List;
-
 /**
  * Application contract for prefix autocomplete suggestions.
  */
 public interface AutocompleteService {
 
     /**
-     * Returns up to {@code limit} ranked suggestions for {@code prefix}.
+     * Returns up to {@code limit} ranked suggestions for {@code prefix} with cache telemetry.
      */
-    List<String> suggest(String prefix, int limit);
+    AutocompleteExecutionResult suggest(String prefix, int limit);
 }

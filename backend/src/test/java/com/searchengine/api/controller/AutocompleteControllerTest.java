@@ -8,13 +8,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.searchengine.autocomplete.AutocompleteEngine;
+import com.searchengine.cache.SearchCache;
 import com.searchengine.index.SearchIndexWriter;
 import com.searchengine.persistence.DocumentEntity;
 import com.searchengine.persistence.DocumentRepository;
+import com.searchengine.service.CachedSearchResult;
 import com.searchengine.sync.StartupIndexLoader;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -41,6 +45,14 @@ class AutocompleteControllerTest {
     @Autowired
     private StartupIndexLoader startupIndexLoader;
 
+    @Autowired
+    @Qualifier("searchResultCache")
+    private SearchCache<String, CachedSearchResult> searchResultCache;
+
+    @Autowired
+    @Qualifier("autocompleteCache")
+    private SearchCache<String, List<String>> autocompleteCache;
+
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -49,6 +61,8 @@ class AutocompleteControllerTest {
         documentRepository.deleteAll();
         searchIndexWriter.clear();
         autocompleteEngine.clear();
+        searchResultCache.clear();
+        autocompleteCache.clear();
     }
 
     @Test
@@ -109,6 +123,27 @@ class AutocompleteControllerTest {
         mockMvc.perform(get("/api/autocomplete").param("prefix", "ngi"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.suggestions", contains("nginx load balancer", "nginx")));
+    }
+
+    @Test
+    void autocompleteUsesL1CacheOnRepeatAndInvalidatesOnNewDocument() throws Exception {
+        uploadDoc("Java Concurrency", "Threads");
+
+        mockMvc.perform(get("/api/autocomplete").param("prefix", "jav"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.cacheStatus").value("MISS"))
+                .andExpect(jsonPath("$.suggestions", contains("java concurrency", "java")));
+
+        mockMvc.perform(get("/api/autocomplete").param("prefix", "  JAV "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.cacheStatus").value("L1_HIT"));
+
+        uploadDoc("Java Streams", "Pipelines");
+
+        mockMvc.perform(get("/api/autocomplete").param("prefix", "jav"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.cacheStatus").value("MISS"))
+                .andExpect(jsonPath("$.suggestions", contains("java", "java concurrency", "java streams")));
     }
 
     private void uploadDoc(String title, String information) throws Exception {

@@ -10,10 +10,12 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.PriorityQueue;
 import java.util.Set;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.regex.Pattern;
 
 /**
- * Pure-Java Hybrid Trie indexing natural unstemmed words and full normalized document titles.
+ * Thread-safe Hybrid Trie indexing natural unstemmed words and full normalized document titles.
  */
 public class TrieAutocompleteEngine implements AutocompleteEngine {
 
@@ -28,6 +30,9 @@ public class TrieAutocompleteEngine implements AutocompleteEngine {
             .comparingLong(SuggestionEntry::frequency)
             .thenComparing(SuggestionEntry::term, Comparator.reverseOrder());
 
+    private final ReentrantReadWriteLock rwLock = new ReentrantReadWriteLock();
+
+    // Guarded by rwLock
     private TrieNode root = new TrieNode();
     private final Set<Long> indexedDocIds = new HashSet<>();
     private int termCount = 0;
@@ -38,6 +43,98 @@ public class TrieAutocompleteEngine implements AutocompleteEngine {
         if (document.id() == null) {
             throw new IllegalArgumentException("Document ID must not be null when indexing autocomplete");
         }
+        Lock writeLock = rwLock.writeLock();
+        writeLock.lock();
+        try {
+            indexDocumentUnlocked(document);
+        } finally {
+            writeLock.unlock();
+        }
+    }
+
+    @Override
+    public void indexAll(List<DocumentRecord> documents) {
+        if (documents == null || documents.isEmpty()) {
+            return;
+        }
+        Lock writeLock = rwLock.writeLock();
+        writeLock.lock();
+        try {
+            for (DocumentRecord document : documents) {
+                Objects.requireNonNull(document, "document must not be null");
+                if (document.id() == null) {
+                    throw new IllegalArgumentException("Document ID must not be null when indexing autocomplete");
+                }
+                indexDocumentUnlocked(document);
+            }
+        } finally {
+            writeLock.unlock();
+        }
+    }
+
+    @Override
+    public List<String> suggest(String prefix, int limit) {
+        if (prefix == null || prefix.isBlank() || limit <= 0) {
+            return List.of();
+        }
+        String normalized = normalizePhrase(prefix);
+        if (normalized.isEmpty()) {
+            return List.of();
+        }
+
+        Lock readLock = rwLock.readLock();
+        readLock.lock();
+        try {
+            List<String> directMatches = findTopK(normalized, limit);
+            if (!directMatches.isEmpty()) {
+                return directMatches;
+            }
+
+            // Smart multi-word fallback: preserve earlier words and autocomplete only the trailing token
+            int lastSpace = normalized.lastIndexOf(' ');
+            if (lastSpace > 0) {
+                String head = normalized.substring(0, lastSpace + 1);
+                String lastToken = normalized.substring(lastSpace + 1);
+                if (!lastToken.isEmpty()) {
+                    List<String> tokenMatches = findTopK(lastToken, limit);
+                    if (!tokenMatches.isEmpty()) {
+                        return tokenMatches.stream()
+                                .map(match -> head + match)
+                                .toList();
+                    }
+                }
+            }
+            return List.of();
+        } finally {
+            readLock.unlock();
+        }
+    }
+
+    @Override
+    public void clear() {
+        Lock writeLock = rwLock.writeLock();
+        writeLock.lock();
+        try {
+            root = new TrieNode();
+            indexedDocIds.clear();
+            termCount = 0;
+        } finally {
+            writeLock.unlock();
+        }
+    }
+
+    @Override
+    public int getIndexedTermCount() {
+        Lock readLock = rwLock.readLock();
+        readLock.lock();
+        try {
+            return termCount;
+        } finally {
+            readLock.unlock();
+        }
+    }
+
+    private void indexDocumentUnlocked(DocumentRecord document) {
         if (!indexedDocIds.add(document.id())) {
             return;
         }
@@ -52,60 +149,6 @@ public class TrieAutocompleteEngine implements AutocompleteEngine {
         if (!normalizedBody.isEmpty()) {
             insertWords(normalizedBody, BODY_WORD_WEIGHT);
         }
-    }
-
-    @Override
-    public void indexAll(List<DocumentRecord> documents) {
-        if (documents == null || documents.isEmpty()) {
-            return;
-        }
-        for (DocumentRecord document : documents) {
-            indexDocument(document);
-        }
-    }
-
-    @Override
-    public List<String> suggest(String prefix, int limit) {
-        if (prefix == null || prefix.isBlank() || limit <= 0) {
-            return List.of();
-        }
-        String normalized = normalizePhrase(prefix);
-        if (normalized.isEmpty()) {
-            return List.of();
-        }
-
-        List<String> directMatches = findTopK(normalized, limit);
-        if (!directMatches.isEmpty()) {
-            return directMatches;
-        }
-
-        // Smart multi-word fallback: preserve earlier words and autocomplete only the trailing token
-        int lastSpace = normalized.lastIndexOf(' ');
-        if (lastSpace > 0) {
-            String head = normalized.substring(0, lastSpace + 1);
-            String lastToken = normalized.substring(lastSpace + 1);
-            if (!lastToken.isEmpty()) {
-                List<String> tokenMatches = findTopK(lastToken, limit);
-                if (!tokenMatches.isEmpty()) {
-                    return tokenMatches.stream()
-                            .map(match -> head + match)
-                            .toList();
-                }
-            }
-        }
-        return List.of();
-    }
-
-    @Override
-    public void clear() {
-        root = new TrieNode();
-        indexedDocIds.clear();
-        termCount = 0;
-    }
-
-    @Override
-    public int getIndexedTermCount() {
-        return termCount;
     }
 
     private void insertWords(String normalizedPhrase, long weight) {

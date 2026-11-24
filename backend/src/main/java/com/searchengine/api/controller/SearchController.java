@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/search")
 public class SearchController {
 
-    private static final String CACHE_MISS = "MISS";
     private static final long INITIAL_INDEX_VERSION = 0L;
 
     private final SearchService searchService;
@@ -51,7 +50,7 @@ public class SearchController {
 
         ResponseMeta meta = ResponseMeta.of(
                 instanceProperties.instanceId(),
-                CACHE_MISS,
+                result.cacheStatus().name(),
                 INITIAL_INDEX_VERSION,
                 startNanos
         );

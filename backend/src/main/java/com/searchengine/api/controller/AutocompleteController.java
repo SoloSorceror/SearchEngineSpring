@@ -3,11 +3,11 @@ package com.searchengine.api.controller;
 import com.searchengine.api.dto.AutocompleteResponse;
 import com.searchengine.api.dto.ResponseMeta;
 import com.searchengine.config.InstanceProperties;
+import com.searchengine.service.AutocompleteExecutionResult;
 import com.searchengine.service.AutocompleteService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
-import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/autocomplete")
 public class AutocompleteController {
 
-    private static final String CACHE_MISS = "MISS";
     private static final long INITIAL_INDEX_VERSION = 0L;
 
     private final AutocompleteService autocompleteService;
@@ -47,14 +46,14 @@ public class AutocompleteController {
     ) {
         long startNanos = System.nanoTime();
         String trimmedPrefix = prefix.trim();
-        List<String> suggestions = autocompleteService.suggest(trimmedPrefix, limit);
+        AutocompleteExecutionResult result = autocompleteService.suggest(trimmedPrefix, limit);
 
         ResponseMeta meta = ResponseMeta.of(
                 instanceProperties.instanceId(),
-                CACHE_MISS,
+                result.cacheStatus().name(),
                 INITIAL_INDEX_VERSION,
                 startNanos
         );
-        return ResponseEntity.ok(new AutocompleteResponse(trimmedPrefix, suggestions, meta));
+        return ResponseEntity.ok(new AutocompleteResponse(trimmedPrefix, result.suggestions(), meta));
     }
 }

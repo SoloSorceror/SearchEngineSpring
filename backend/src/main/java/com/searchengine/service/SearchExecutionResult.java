@@ -1,6 +1,7 @@
 package com.searchengine.service;
 
 import com.searchengine.api.dto.SearchResultItem;
+import com.searchengine.cache.CacheStatus;
 import java.util.List;
 
 /**
@@ -8,6 +9,11 @@ import java.util.List;
  */
 public record SearchExecutionResult(
         int totalHits,
-        List<SearchResultItem> results
+        List<SearchResultItem> results,
+        CacheStatus cacheStatus
 ) {
+
+    public SearchExecutionResult {
+        results = results == null ? List.of() : List.copyOf(results);
+    }
 }

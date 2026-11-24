@@ -9,13 +9,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.searchengine.autocomplete.AutocompleteEngine;
+import com.searchengine.cache.SearchCache;
 import com.searchengine.index.SearchIndexWriter;
 import com.searchengine.persistence.DocumentEntity;
 import com.searchengine.persistence.DocumentRepository;
+import com.searchengine.service.CachedSearchResult;
 import com.searchengine.sync.StartupIndexLoader;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -42,6 +46,14 @@ class SearchControllerTest {
     @Autowired
     private StartupIndexLoader startupIndexLoader;
 
+    @Autowired
+    @Qualifier("searchResultCache")
+    private SearchCache<String, CachedSearchResult> searchResultCache;
+
+    @Autowired
+    @Qualifier("autocompleteCache")
+    private SearchCache<String, List<String>> autocompleteCache;
+
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -50,6 +62,8 @@ class SearchControllerTest {
         documentRepository.deleteAll();
         searchIndexWriter.clear();
         autocompleteEngine.clear();
+        searchResultCache.clear();
+        autocompleteCache.clear();
     }
 
     @Test
@@ -137,6 +151,28 @@ class SearchControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.documentCount").value(1))
                 .andExpect(jsonPath("$.indexedDocumentCount").value(1));
+    }
+
+    @Test
+    void searchUsesL1CacheOnNormalizedRepeatAndInvalidatesOnNewDocument() throws Exception {
+        uploadDoc("Java Concurrency", "Locks and threads");
+
+        mockMvc.perform(get("/api/search").param("q", "java concurrency"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalHits").value(1))
+                .andExpect(jsonPath("$.meta.cacheStatus").value("MISS"));
+
+        mockMvc.perform(get("/api/search").param("q", "  JAVA   Concurrency "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalHits").value(1))
+                .andExpect(jsonPath("$.meta.cacheStatus").value("L1_HIT"));
+
+        uploadDoc("Java Concurrency Patterns", "ReadWriteLock guide");
+
+        mockMvc.perform(get("/api/search").param("q", "java concurrency"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalHits").value(2))
+                .andExpect(jsonPath("$.meta.cacheStatus").value("MISS"));
     }
 
     private void uploadDoc(String title, String information) throws Exception {

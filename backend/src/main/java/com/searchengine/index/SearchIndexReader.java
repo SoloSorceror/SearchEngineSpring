@@ -4,11 +4,17 @@ import com.searchengine.domain.DocumentRecord;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Read-only contract for querying the inverted index and corpus statistics (ISP).
  */
 public interface SearchIndexReader {
+
+    /**
+     * Executes {@code action} under a single consistent read-lock snapshot of the index.
+     */
+    <T> T withReadLock(Function<SearchIndexReader, T> action);
 
     /**
      * Returns candidate document IDs matching at least one analyzed query term in any field.

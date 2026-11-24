@@ -19,7 +19,7 @@ final class TrieNode {
     }
 
     TrieNode getOrCreateChild(char ch) {
-        return children.computeIfAbsent(ch, _ -> new TrieNode());
+        return children.computeIfAbsent(ch, k -> new TrieNode());
     }
 
     Collection<TrieNode> getChildren() {
