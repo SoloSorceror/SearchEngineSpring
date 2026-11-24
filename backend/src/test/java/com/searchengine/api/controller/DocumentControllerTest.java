@@ -1,4 +1,4 @@
-package com.searchengine.api;
+package com.searchengine.api.controller;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;

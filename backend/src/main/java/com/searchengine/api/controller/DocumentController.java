@@ -1,4 +1,4 @@
-package com.searchengine.api;
+package com.searchengine.api.controller;
 
 import com.searchengine.api.dto.CreateDocumentRequest;
 import com.searchengine.api.dto.DocumentListResponse;

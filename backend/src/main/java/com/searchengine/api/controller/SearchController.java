@@ -1,4 +1,4 @@
-package com.searchengine.api;
+package com.searchengine.api.controller;
 
 import com.searchengine.api.dto.ResponseMeta;
 import com.searchengine.api.dto.SearchResponse;
