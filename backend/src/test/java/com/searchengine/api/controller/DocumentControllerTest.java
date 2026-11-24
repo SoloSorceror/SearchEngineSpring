@@ -12,7 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.searchengine.autocomplete.AutocompleteEngine;
-import com.searchengine.cache.SearchCache;
+import com.searchengine.cache.TwoTierCacheManager;
 import com.searchengine.index.SearchIndexWriter;
 import com.searchengine.persistence.DocumentEntity;
 import com.searchengine.persistence.DocumentRepository;
@@ -46,12 +46,12 @@ class DocumentControllerTest {
     private AutocompleteEngine autocompleteEngine;
 
     @Autowired
-    @Qualifier("searchResultCache")
-    private SearchCache<String, CachedSearchResult> searchResultCache;
+    @Qualifier("searchCacheManager")
+    private TwoTierCacheManager<String, CachedSearchResult> searchCacheManager;
 
     @Autowired
-    @Qualifier("autocompleteCache")
-    private SearchCache<String, List<String>> autocompleteCache;
+    @Qualifier("autocompleteCacheManager")
+    private TwoTierCacheManager<String, List<String>> autocompleteCacheManager;
 
     private MockMvc mockMvc;
 
@@ -61,8 +61,8 @@ class DocumentControllerTest {
         documentRepository.deleteAll();
         searchIndexWriter.clear();
         autocompleteEngine.clear();
-        searchResultCache.clear();
-        autocompleteCache.clear();
+        searchCacheManager.invalidateLocal();
+        autocompleteCacheManager.invalidateLocal();
     }
 
     @Test

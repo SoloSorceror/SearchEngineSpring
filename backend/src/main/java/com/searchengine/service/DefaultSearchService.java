@@ -3,8 +3,9 @@ package com.searchengine.service;
 import com.searchengine.analysis.TextAnalyzer;
 import com.searchengine.api.dto.SearchResultItem;
 import com.searchengine.cache.CacheKeyBuilder;
+import com.searchengine.cache.CacheLookupResult;
 import com.searchengine.cache.CacheStatus;
-import com.searchengine.cache.SearchCache;
+import com.searchengine.cache.TwoTierCacheManager;
 import com.searchengine.index.SearchIndexReader;
 import com.searchengine.ranking.ScoringStrategy;
 import java.util.Comparator;
@@ -15,7 +16,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 /**
- * Executes full-text searches with L1 caching and snapshot-consistent read locking.
+ * Executes full-text searches with two-tier (L1 + L2) caching and snapshot-consistent read locking.
  */
 @Service
 public class DefaultSearchService implements SearchService {
@@ -26,20 +27,20 @@ public class DefaultSearchService implements SearchService {
     private final SearchIndexReader indexReader;
     private final ScoringStrategy scoringStrategy;
     private final SnippetGenerator snippetGenerator;
-    private final SearchCache<String, CachedSearchResult> searchResultCache;
+    private final TwoTierCacheManager<String, CachedSearchResult> searchCacheManager;
 
     public DefaultSearchService(
             TextAnalyzer textAnalyzer,
             SearchIndexReader indexReader,
             ScoringStrategy scoringStrategy,
             SnippetGenerator snippetGenerator,
-            @Qualifier("searchResultCache") SearchCache<String, CachedSearchResult> searchResultCache
+            @Qualifier("searchCacheManager") TwoTierCacheManager<String, CachedSearchResult> searchCacheManager
     ) {
         this.textAnalyzer = textAnalyzer;
         this.indexReader = indexReader;
         this.scoringStrategy = scoringStrategy;
         this.snippetGenerator = snippetGenerator;
-        this.searchResultCache = searchResultCache;
+        this.searchCacheManager = searchCacheManager;
     }
 
     @Override
@@ -49,10 +50,10 @@ public class DefaultSearchService implements SearchService {
         }
 
         String cacheKey = CacheKeyBuilder.searchKey(INITIAL_INDEX_VERSION, query, limit);
-        Optional<CachedSearchResult> cached = searchResultCache.get(cacheKey);
-        if (cached.isPresent()) {
-            CachedSearchResult hit = cached.get();
-            return new SearchExecutionResult(hit.totalHits(), hit.results(), CacheStatus.L1_HIT);
+        CacheLookupResult<CachedSearchResult> lookup = searchCacheManager.get(cacheKey);
+        if (lookup.value().isPresent()) {
+            CachedSearchResult hit = lookup.value().get();
+            return new SearchExecutionResult(hit.totalHits(), hit.results(), lookup.status());
         }
 
         List<String> queryTerms = textAnalyzer.analyze(query);
@@ -64,7 +65,7 @@ public class DefaultSearchService implements SearchService {
         CachedSearchResult computed = indexReader.withReadLock(
                 reader -> executeSearchSnapshot(reader, query, queryTerms, limit)
         );
-        searchResultCache.put(cacheKey, computed);
+        searchCacheManager.put(cacheKey, computed);
         return new SearchExecutionResult(computed.totalHits(), computed.results(), CacheStatus.MISS);
     }
 

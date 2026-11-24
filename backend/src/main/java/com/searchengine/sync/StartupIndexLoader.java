@@ -1,7 +1,7 @@
 package com.searchengine.sync;
 
 import com.searchengine.autocomplete.AutocompleteEngine;
-import com.searchengine.cache.SearchCache;
+import com.searchengine.cache.TwoTierCacheManager;
 import com.searchengine.domain.DocumentRecord;
 import com.searchengine.index.SearchIndexWriter;
 import com.searchengine.service.CachedSearchResult;
@@ -25,8 +25,8 @@ public class StartupIndexLoader {
     private final DocumentService documentService;
     private final SearchIndexWriter searchIndexWriter;
     private final AutocompleteEngine autocompleteEngine;
-    private final SearchCache<String, CachedSearchResult> searchResultCache;
-    private final SearchCache<String, List<String>> autocompleteCache;
+    private final TwoTierCacheManager<String, CachedSearchResult> searchCacheManager;
+    private final TwoTierCacheManager<String, List<String>> autocompleteCacheManager;
 
     private volatile boolean ready = false;
 
@@ -34,14 +34,14 @@ public class StartupIndexLoader {
             DocumentService documentService,
             SearchIndexWriter searchIndexWriter,
             AutocompleteEngine autocompleteEngine,
-            @Qualifier("searchResultCache") SearchCache<String, CachedSearchResult> searchResultCache,
-            @Qualifier("autocompleteCache") SearchCache<String, List<String>> autocompleteCache
+            @Qualifier("searchCacheManager") TwoTierCacheManager<String, CachedSearchResult> searchCacheManager,
+            @Qualifier("autocompleteCacheManager") TwoTierCacheManager<String, List<String>> autocompleteCacheManager
     ) {
         this.documentService = documentService;
         this.searchIndexWriter = searchIndexWriter;
         this.autocompleteEngine = autocompleteEngine;
-        this.searchResultCache = searchResultCache;
-        this.autocompleteCache = autocompleteCache;
+        this.searchCacheManager = searchCacheManager;
+        this.autocompleteCacheManager = autocompleteCacheManager;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -57,8 +57,8 @@ public class StartupIndexLoader {
         List<DocumentRecord> documents = documentService.getAllDocuments();
         searchIndexWriter.clear();
         autocompleteEngine.clear();
-        searchResultCache.clear();
-        autocompleteCache.clear();
+        searchCacheManager.invalidateLocal();
+        autocompleteCacheManager.invalidateLocal();
         searchIndexWriter.indexAll(documents);
         autocompleteEngine.indexAll(documents);
         this.ready = true;

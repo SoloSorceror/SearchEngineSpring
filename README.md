@@ -1,8 +1,25 @@
 # Distributed Search Engine
 
-A modular, distributed full-text search engine built from scratch in **Java 25 + Spring Boot 4**, featuring BM25 ranking, Hybrid Trie autocomplete, thread-safe in-memory indexing (`ReentrantReadWriteLock`), custom thread-safe L1 LRU caching, Redis L2 global caching, Nginx load balancing, and live cross-node synchronization.
+A modular, distributed full-text search engine built from scratch in **Java 25 + Spring Boot 4**, featuring Okapi BM25 ranking, Hybrid Trie autocomplete, thread-safe in-memory indexing (`ReentrantReadWriteLock`), custom thread-safe L1 LRU caching, Redis L2 global caching, Nginx load balancing across 2 engine containers, and a React + Vite frontend.
 
-## Local Development Quickstart (Phases 0–4)
+## Run Full Distributed Stack (`v1.0` — Nginx + 2 Engines + Redis + PostgreSQL + React UI)
+
+### 1. Build & Launch All 5 Containers
+```powershell
+docker compose up -d --build
+```
+- **Web UI & API Gateway (Nginx):** http://localhost
+- **Health Endpoint:** http://localhost/api/health
+
+### 2. Zero-Downtime Rolling Index Refresh
+In `v1.0` (`SYNC_PROVIDER=batch`), newly uploaded documents persist immediately to PostgreSQL without causing split-brain between `engine-1` and `engine-2`. Run the rolling refresh script to rebuild both engines' in-memory indexes with zero downtime:
+```powershell
+.\scripts\rolling-refresh.ps1
+```
+
+---
+
+## Local Development Mode (Single Node)
 
 ### 1. Start PostgreSQL
 ```powershell

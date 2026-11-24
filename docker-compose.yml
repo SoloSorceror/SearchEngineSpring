@@ -9,12 +9,94 @@ services:
       POSTGRES_USER: search_user
       POSTGRES_PASSWORD: search_pass
     volumes:
-      - pg_data:/var/lib/postgresql/data
+      - search_pg_data_v16:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U search_user -d searchengine"]
       interval: 5s
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    container_name: search-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  engine-1:
+    build:
+      context: ./backend
+    image: search-engine-backend:v1.0
+    container_name: search-engine-1
+    environment:
+      INSTANCE_ID: engine-1
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: searchengine
+      DB_USER: search_user
+      DB_PASSWORD: search_pass
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      SYNC_PROVIDER: batch
+      L2_CACHE_ENABLED: "true"
+      L2_CACHE_TTL_SECONDS: 300
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 25s
+
+  engine-2:
+    build:
+      context: ./backend
+    image: search-engine-backend:v1.0
+    container_name: search-engine-2
+    environment:
+      INSTANCE_ID: engine-2
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: searchengine
+      DB_USER: search_user
+      DB_PASSWORD: search_pass
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      SYNC_PROVIDER: batch
+      L2_CACHE_ENABLED: "true"
+      L2_CACHE_TTL_SECONDS: 300
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 25s
+
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    container_name: search-nginx
+    ports:
+      - "80:80"
+    depends_on:
+      engine-1:
+        condition: service_healthy
+      engine-2:
+        condition: service_healthy
+
 volumes:
-  pg_data:
+  search_pg_data_v16:

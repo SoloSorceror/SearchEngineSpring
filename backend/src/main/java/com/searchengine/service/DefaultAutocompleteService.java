@@ -2,15 +2,15 @@ package com.searchengine.service;
 
 import com.searchengine.autocomplete.AutocompleteEngine;
 import com.searchengine.cache.CacheKeyBuilder;
+import com.searchengine.cache.CacheLookupResult;
 import com.searchengine.cache.CacheStatus;
-import com.searchengine.cache.SearchCache;
+import com.searchengine.cache.TwoTierCacheManager;
 import java.util.List;
-import java.util.Optional;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 /**
- * Default implementation of {@link AutocompleteService} backed by L1 cache and {@link AutocompleteEngine}.
+ * Default implementation of {@link AutocompleteService} backed by two-tier caching and {@link AutocompleteEngine}.
  */
 @Service
 public class DefaultAutocompleteService implements AutocompleteService {
@@ -18,14 +18,14 @@ public class DefaultAutocompleteService implements AutocompleteService {
     private static final long INITIAL_INDEX_VERSION = 0L;
 
     private final AutocompleteEngine autocompleteEngine;
-    private final SearchCache<String, List<String>> autocompleteCache;
+    private final TwoTierCacheManager<String, List<String>> autocompleteCacheManager;
 
     public DefaultAutocompleteService(
             AutocompleteEngine autocompleteEngine,
-            @Qualifier("autocompleteCache") SearchCache<String, List<String>> autocompleteCache
+            @Qualifier("autocompleteCacheManager") TwoTierCacheManager<String, List<String>> autocompleteCacheManager
     ) {
         this.autocompleteEngine = autocompleteEngine;
-        this.autocompleteCache = autocompleteCache;
+        this.autocompleteCacheManager = autocompleteCacheManager;
     }
 
     @Override
@@ -35,13 +35,13 @@ public class DefaultAutocompleteService implements AutocompleteService {
         }
 
         String cacheKey = CacheKeyBuilder.autocompleteKey(INITIAL_INDEX_VERSION, prefix, limit);
-        Optional<List<String>> cached = autocompleteCache.get(cacheKey);
-        if (cached.isPresent()) {
-            return new AutocompleteExecutionResult(cached.get(), CacheStatus.L1_HIT);
+        CacheLookupResult<List<String>> lookup = autocompleteCacheManager.get(cacheKey);
+        if (lookup.value().isPresent()) {
+            return new AutocompleteExecutionResult(lookup.value().get(), lookup.status());
         }
 
         List<String> suggestions = List.copyOf(autocompleteEngine.suggest(prefix, limit));
-        autocompleteCache.put(cacheKey, suggestions);
+        autocompleteCacheManager.put(cacheKey, suggestions);
         return new AutocompleteExecutionResult(suggestions, CacheStatus.MISS);
     }
 }

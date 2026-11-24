@@ -14,3 +14,5 @@ spring:
 
 app:
   instance-id: engine-test
+  cache:
+    l2-enabled: false
