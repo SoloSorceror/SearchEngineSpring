@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: search-engine
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:searchengine}
+    username: ${DB_USER:search_user}
+    password: ${DB_PASSWORD:search_pass}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+app:
+  instance-id: ${INSTANCE_ID:engine-local}
