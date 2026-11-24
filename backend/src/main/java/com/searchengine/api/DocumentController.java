@@ -6,6 +6,7 @@ import com.searchengine.api.dto.DocumentResponse;
 import com.searchengine.api.dto.ResponseMeta;
 import com.searchengine.config.InstanceProperties;
 import com.searchengine.domain.DocumentRecord;
+import com.searchengine.service.DocumentIngestionService;
 import com.searchengine.service.DocumentService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -28,10 +29,16 @@ public class DocumentController {
     private static final String CACHE_NONE = "NONE";
     private static final long INITIAL_INDEX_VERSION = 0L;
 
+    private final DocumentIngestionService ingestionService;
     private final DocumentService documentService;
     private final InstanceProperties instanceProperties;
 
-    public DocumentController(DocumentService documentService, InstanceProperties instanceProperties) {
+    public DocumentController(
+            DocumentIngestionService ingestionService,
+            DocumentService documentService,
+            InstanceProperties instanceProperties
+    ) {
+        this.ingestionService = ingestionService;
         this.documentService = documentService;
         this.instanceProperties = instanceProperties;
     }
@@ -39,7 +46,7 @@ public class DocumentController {
     @PostMapping
     public ResponseEntity<DocumentResponse> createDocument(@Valid @RequestBody CreateDocumentRequest request) {
         long startNanos = System.nanoTime();
-        DocumentRecord created = documentService.createDocument(request.title(), request.information());
+        DocumentRecord created = ingestionService.ingestDocument(request.title(), request.information());
         return ResponseEntity.status(HttpStatus.CREATED).body(DocumentResponse.from(created, buildMeta(startNanos)));
     }
 

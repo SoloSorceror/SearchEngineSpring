@@ -21,3 +21,5 @@ server:
 
 app:
   instance-id: ${INSTANCE_ID:engine-local}
+  sync:
+    provider: ${SYNC_PROVIDER:local}

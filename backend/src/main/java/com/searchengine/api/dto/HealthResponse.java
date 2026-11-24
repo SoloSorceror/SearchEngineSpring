@@ -7,6 +7,7 @@ public record HealthResponse(
         String status,
         String servedBy,
         long documentCount,
+        int indexedDocumentCount,
         long indexVersion
 ) {
 }

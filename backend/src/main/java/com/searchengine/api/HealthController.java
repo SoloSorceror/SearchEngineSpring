@@ -2,6 +2,7 @@ package com.searchengine.api;
 
 import com.searchengine.api.dto.HealthResponse;
 import com.searchengine.config.InstanceProperties;
+import com.searchengine.index.SearchIndexReader;
 import com.searchengine.service.DocumentService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,10 +19,16 @@ public class HealthController {
     private static final long INITIAL_INDEX_VERSION = 0L;
 
     private final DocumentService documentService;
+    private final SearchIndexReader searchIndexReader;
     private final InstanceProperties instanceProperties;
 
-    public HealthController(DocumentService documentService, InstanceProperties instanceProperties) {
+    public HealthController(
+            DocumentService documentService,
+            SearchIndexReader searchIndexReader,
+            InstanceProperties instanceProperties
+    ) {
         this.documentService = documentService;
+        this.searchIndexReader = searchIndexReader;
         this.instanceProperties = instanceProperties;
     }
 
@@ -31,6 +38,7 @@ public class HealthController {
                 "UP",
                 instanceProperties.instanceId(),
                 documentService.countDocuments(),
+                searchIndexReader.getDocumentCount(),
                 INITIAL_INDEX_VERSION
         );
         return ResponseEntity.ok(response);

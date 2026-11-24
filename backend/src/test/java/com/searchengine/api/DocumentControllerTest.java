@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.searchengine.index.SearchIndexWriter;
 import com.searchengine.persistence.DocumentEntity;
 import com.searchengine.persistence.DocumentRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,12 +32,16 @@ class DocumentControllerTest {
     @Autowired
     private DocumentRepository documentRepository;
 
+    @Autowired
+    private SearchIndexWriter searchIndexWriter;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
         documentRepository.deleteAll();
+        searchIndexWriter.clear();
     }
 
     @Test
@@ -118,17 +123,32 @@ class DocumentControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.message").value(containsString("9999")));
+
+        mockMvc.perform(get("/api/docs/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value(containsString("abc")));
     }
 
     @Test
     void healthEndpointReportsInstanceAndDocumentCount() throws Exception {
-        documentRepository.save(new DocumentEntity("Health Doc", "Ready"));
+        String payload = """
+                {
+                  "title": "Health Doc",
+                  "information": "Ready"
+                }
+                """;
+        mockMvc.perform(post("/api/docs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isCreated());
 
         mockMvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.servedBy").value("engine-test"))
                 .andExpect(jsonPath("$.documentCount").value(1))
+                .andExpect(jsonPath("$.indexedDocumentCount").value(1))
                 .andExpect(jsonPath("$.indexVersion").value(0));
     }
 }
