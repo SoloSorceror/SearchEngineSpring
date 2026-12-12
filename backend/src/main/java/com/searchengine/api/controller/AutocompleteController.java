@@ -23,8 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/autocomplete")
 public class AutocompleteController {
 
-    private static final long INITIAL_INDEX_VERSION = 0L;
-
     private final AutocompleteService autocompleteService;
     private final InstanceProperties instanceProperties;
 
@@ -51,7 +49,7 @@ public class AutocompleteController {
         ResponseMeta meta = ResponseMeta.of(
                 instanceProperties.instanceId(),
                 result.cacheStatus().name(),
-                INITIAL_INDEX_VERSION,
+                result.indexVersion(),
                 startNanos
         );
         return ResponseEntity.ok(new AutocompleteResponse(trimmedPrefix, result.suggestions(), meta));

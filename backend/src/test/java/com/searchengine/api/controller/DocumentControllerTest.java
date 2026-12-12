@@ -17,6 +17,7 @@ import com.searchengine.index.SearchIndexWriter;
 import com.searchengine.persistence.DocumentEntity;
 import com.searchengine.persistence.DocumentRepository;
 import com.searchengine.service.CachedSearchResult;
+import com.searchengine.sync.IndexVersionTracker;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,6 +54,9 @@ class DocumentControllerTest {
     @Qualifier("autocompleteCacheManager")
     private TwoTierCacheManager<String, List<String>> autocompleteCacheManager;
 
+    @Autowired
+    private IndexVersionTracker indexVersionTracker;
+
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -63,6 +67,7 @@ class DocumentControllerTest {
         autocompleteEngine.clear();
         searchCacheManager.invalidateLocal();
         autocompleteCacheManager.invalidateLocal();
+        indexVersionTracker.reset();
     }
 
     @Test
@@ -84,7 +89,7 @@ class DocumentControllerTest {
                 .andExpect(jsonPath("$.createdAt").value(notNullValue()))
                 .andExpect(jsonPath("$.meta.servedBy").value("engine-test"))
                 .andExpect(jsonPath("$.meta.cacheStatus").value("NONE"))
-                .andExpect(jsonPath("$.meta.indexVersion").value(0))
+                .andExpect(jsonPath("$.meta.indexVersion").value(1))
                 .andExpect(jsonPath("$.meta.latencyMs").value(greaterThanOrEqualTo(0.0)));
     }
 
@@ -170,7 +175,7 @@ class DocumentControllerTest {
                 .andExpect(jsonPath("$.servedBy").value("engine-test"))
                 .andExpect(jsonPath("$.documentCount").value(1))
                 .andExpect(jsonPath("$.indexedDocumentCount").value(1))
-                .andExpect(jsonPath("$.indexVersion").value(0));
+                .andExpect(jsonPath("$.indexVersion").value(1));
     }
 
     @Test

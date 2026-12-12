@@ -23,8 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/search")
 public class SearchController {
 
-    private static final long INITIAL_INDEX_VERSION = 0L;
-
     private final SearchService searchService;
     private final InstanceProperties instanceProperties;
 
@@ -51,7 +49,7 @@ public class SearchController {
         ResponseMeta meta = ResponseMeta.of(
                 instanceProperties.instanceId(),
                 result.cacheStatus().name(),
-                INITIAL_INDEX_VERSION,
+                result.indexVersion(),
                 startNanos
         );
         return ResponseEntity.ok(new SearchResponse(trimmedQuery, result.totalHits(), result.results(), meta));

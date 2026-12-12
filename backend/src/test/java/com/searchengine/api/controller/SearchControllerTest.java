@@ -14,6 +14,7 @@ import com.searchengine.index.SearchIndexWriter;
 import com.searchengine.persistence.DocumentEntity;
 import com.searchengine.persistence.DocumentRepository;
 import com.searchengine.service.CachedSearchResult;
+import com.searchengine.sync.IndexVersionTracker;
 import com.searchengine.sync.StartupIndexLoader;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,6 +55,9 @@ class SearchControllerTest {
     @Qualifier("autocompleteCacheManager")
     private TwoTierCacheManager<String, List<String>> autocompleteCacheManager;
 
+    @Autowired
+    private IndexVersionTracker indexVersionTracker;
+
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -64,6 +68,7 @@ class SearchControllerTest {
         autocompleteEngine.clear();
         searchCacheManager.invalidateLocal();
         autocompleteCacheManager.invalidateLocal();
+        indexVersionTracker.reset();
     }
 
     @Test
@@ -160,19 +165,22 @@ class SearchControllerTest {
         mockMvc.perform(get("/api/search").param("q", "java concurrency"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalHits").value(1))
-                .andExpect(jsonPath("$.meta.cacheStatus").value("MISS"));
+                .andExpect(jsonPath("$.meta.cacheStatus").value("MISS"))
+                .andExpect(jsonPath("$.meta.indexVersion").value(1));
 
         mockMvc.perform(get("/api/search").param("q", "  JAVA   Concurrency "))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalHits").value(1))
-                .andExpect(jsonPath("$.meta.cacheStatus").value("L1_HIT"));
+                .andExpect(jsonPath("$.meta.cacheStatus").value("L1_HIT"))
+                .andExpect(jsonPath("$.meta.indexVersion").value(1));
 
         uploadDoc("Java Concurrency Patterns", "ReadWriteLock guide");
 
         mockMvc.perform(get("/api/search").param("q", "java concurrency"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalHits").value(2))
-                .andExpect(jsonPath("$.meta.cacheStatus").value("MISS"));
+                .andExpect(jsonPath("$.meta.cacheStatus").value("MISS"))
+                .andExpect(jsonPath("$.meta.indexVersion").value(2));
     }
 
     private void uploadDoc(String title, String information) throws Exception {

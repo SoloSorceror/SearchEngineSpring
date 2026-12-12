@@ -8,6 +8,7 @@ import com.searchengine.config.InstanceProperties;
 import com.searchengine.domain.DocumentRecord;
 import com.searchengine.service.DocumentIngestionService;
 import com.searchengine.service.DocumentService;
+import com.searchengine.sync.IndexVersionTracker;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -27,20 +28,22 @@ import org.springframework.web.bind.annotation.RestController;
 public class DocumentController {
 
     private static final String CACHE_NONE = "NONE";
-    private static final long INITIAL_INDEX_VERSION = 0L;
 
     private final DocumentIngestionService ingestionService;
     private final DocumentService documentService;
     private final InstanceProperties instanceProperties;
+    private final IndexVersionTracker indexVersionTracker;
 
     public DocumentController(
             DocumentIngestionService ingestionService,
             DocumentService documentService,
-            InstanceProperties instanceProperties
+            InstanceProperties instanceProperties,
+            IndexVersionTracker indexVersionTracker
     ) {
         this.ingestionService = ingestionService;
         this.documentService = documentService;
         this.instanceProperties = instanceProperties;
+        this.indexVersionTracker = indexVersionTracker;
     }
 
     @PostMapping
@@ -68,7 +71,7 @@ public class DocumentController {
         return ResponseMeta.of(
                 instanceProperties.instanceId(),
                 CACHE_NONE,
-                INITIAL_INDEX_VERSION,
+                indexVersionTracker.currentVersion(),
                 startNanos
         );
     }

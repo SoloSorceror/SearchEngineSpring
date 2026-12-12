@@ -8,7 +8,8 @@ import java.util.List;
  */
 public record AutocompleteExecutionResult(
         List<String> suggestions,
-        CacheStatus cacheStatus
+        CacheStatus cacheStatus,
+        long indexVersion
 ) {
 
     public AutocompleteExecutionResult {

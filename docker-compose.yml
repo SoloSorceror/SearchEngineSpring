@@ -41,7 +41,7 @@ services:
       DB_PASSWORD: search_pass
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      SYNC_PROVIDER: batch
+      SYNC_PROVIDER: ${SYNC_PROVIDER:-redis}
       L2_CACHE_ENABLED: "true"
       L2_CACHE_TTL_SECONDS: 300
     depends_on:
@@ -70,7 +70,7 @@ services:
       DB_PASSWORD: search_pass
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      SYNC_PROVIDER: batch
+      SYNC_PROVIDER: ${SYNC_PROVIDER:-redis}
       L2_CACHE_ENABLED: "true"
       L2_CACHE_TTL_SECONDS: 300
     depends_on:

@@ -93,7 +93,7 @@ public class RedisL2Cache<V> implements SearchCache<String, V> {
     @Override
     public void clear() {
         // Intentional non-blocking no-op: avoid KEYS * / FLUSHDB on shared Redis.
-        // TTL bounds stale entries in v1, and versioned key epochs handle O(1) invalidation in Phase 6.
+        // Versioned cache key epochs (search:v{N}:...) handle O(1) global invalidation without blocking.
         log.debug("Skipping global Redis clear() to avoid blocking shared L2 cache");
     }
 

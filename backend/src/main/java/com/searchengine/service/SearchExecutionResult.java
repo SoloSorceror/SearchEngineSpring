@@ -10,7 +10,8 @@ import java.util.List;
 public record SearchExecutionResult(
         int totalHits,
         List<SearchResultItem> results,
-        CacheStatus cacheStatus
+        CacheStatus cacheStatus,
+        long indexVersion
 ) {
 
     public SearchExecutionResult {

@@ -27,6 +27,7 @@ public class StartupIndexLoader {
     private final AutocompleteEngine autocompleteEngine;
     private final TwoTierCacheManager<String, CachedSearchResult> searchCacheManager;
     private final TwoTierCacheManager<String, List<String>> autocompleteCacheManager;
+    private final IndexVersionTracker indexVersionTracker;
 
     private volatile boolean ready = false;
 
@@ -35,13 +36,15 @@ public class StartupIndexLoader {
             SearchIndexWriter searchIndexWriter,
             AutocompleteEngine autocompleteEngine,
             @Qualifier("searchCacheManager") TwoTierCacheManager<String, CachedSearchResult> searchCacheManager,
-            @Qualifier("autocompleteCacheManager") TwoTierCacheManager<String, List<String>> autocompleteCacheManager
+            @Qualifier("autocompleteCacheManager") TwoTierCacheManager<String, List<String>> autocompleteCacheManager,
+            IndexVersionTracker indexVersionTracker
     ) {
         this.documentService = documentService;
         this.searchIndexWriter = searchIndexWriter;
         this.autocompleteEngine = autocompleteEngine;
         this.searchCacheManager = searchCacheManager;
         this.autocompleteCacheManager = autocompleteCacheManager;
+        this.indexVersionTracker = indexVersionTracker;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -61,10 +64,12 @@ public class StartupIndexLoader {
         autocompleteCacheManager.invalidateLocal();
         searchIndexWriter.indexAll(documents);
         autocompleteEngine.indexAll(documents);
+        indexVersionTracker.syncFromSource();
         this.ready = true;
         double elapsedMs = (System.nanoTime() - startNanos) / 1_000_000.0;
-        log.info("Startup index rebuild completed: {} documents, {} autocomplete terms indexed in {} ms",
-                documents.size(), autocompleteEngine.getIndexedTermCount(), String.format("%.2f", elapsedMs));
+        log.info("Startup index rebuild completed: {} documents, {} autocomplete terms indexed at v{} in {} ms",
+                documents.size(), autocompleteEngine.getIndexedTermCount(),
+                indexVersionTracker.currentVersion(), String.format("%.2f", elapsedMs));
     }
 
     public boolean isReady() {

@@ -13,6 +13,7 @@ import com.searchengine.index.SearchIndexWriter;
 import com.searchengine.persistence.DocumentEntity;
 import com.searchengine.persistence.DocumentRepository;
 import com.searchengine.service.CachedSearchResult;
+import com.searchengine.sync.IndexVersionTracker;
 import com.searchengine.sync.StartupIndexLoader;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,6 +54,9 @@ class AutocompleteControllerTest {
     @Qualifier("autocompleteCacheManager")
     private TwoTierCacheManager<String, List<String>> autocompleteCacheManager;
 
+    @Autowired
+    private IndexVersionTracker indexVersionTracker;
+
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -63,6 +67,7 @@ class AutocompleteControllerTest {
         autocompleteEngine.clear();
         searchCacheManager.invalidateLocal();
         autocompleteCacheManager.invalidateLocal();
+        indexVersionTracker.reset();
     }
 
     @Test

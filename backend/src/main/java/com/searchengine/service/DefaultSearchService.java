@@ -8,6 +8,7 @@ import com.searchengine.cache.CacheStatus;
 import com.searchengine.cache.TwoTierCacheManager;
 import com.searchengine.index.SearchIndexReader;
 import com.searchengine.ranking.ScoringStrategy;
+import com.searchengine.sync.IndexVersionTracker;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -21,44 +22,46 @@ import org.springframework.stereotype.Service;
 @Service
 public class DefaultSearchService implements SearchService {
 
-    private static final long INITIAL_INDEX_VERSION = 0L;
-
     private final TextAnalyzer textAnalyzer;
     private final SearchIndexReader indexReader;
     private final ScoringStrategy scoringStrategy;
     private final SnippetGenerator snippetGenerator;
     private final TwoTierCacheManager<String, CachedSearchResult> searchCacheManager;
+    private final IndexVersionTracker indexVersionTracker;
 
     public DefaultSearchService(
             TextAnalyzer textAnalyzer,
             SearchIndexReader indexReader,
             ScoringStrategy scoringStrategy,
             SnippetGenerator snippetGenerator,
-            @Qualifier("searchCacheManager") TwoTierCacheManager<String, CachedSearchResult> searchCacheManager
+            @Qualifier("searchCacheManager") TwoTierCacheManager<String, CachedSearchResult> searchCacheManager,
+            IndexVersionTracker indexVersionTracker
     ) {
         this.textAnalyzer = textAnalyzer;
         this.indexReader = indexReader;
         this.scoringStrategy = scoringStrategy;
         this.snippetGenerator = snippetGenerator;
         this.searchCacheManager = searchCacheManager;
+        this.indexVersionTracker = indexVersionTracker;
     }
 
     @Override
     public SearchExecutionResult search(String query, int limit) {
+        long indexVersion = indexVersionTracker.currentVersion();
         if (query == null || query.isBlank() || limit <= 0) {
-            return new SearchExecutionResult(0, List.of(), CacheStatus.NONE);
+            return new SearchExecutionResult(0, List.of(), CacheStatus.NONE, indexVersion);
         }
 
-        String cacheKey = CacheKeyBuilder.searchKey(INITIAL_INDEX_VERSION, query, limit);
+        String cacheKey = CacheKeyBuilder.searchKey(indexVersion, query, limit);
         CacheLookupResult<CachedSearchResult> lookup = searchCacheManager.get(cacheKey);
         if (lookup.value().isPresent()) {
             CachedSearchResult hit = lookup.value().get();
-            return new SearchExecutionResult(hit.totalHits(), hit.results(), lookup.status());
+            return new SearchExecutionResult(hit.totalHits(), hit.results(), lookup.status(), indexVersion);
         }
 
         List<String> queryTerms = textAnalyzer.analyze(query);
         if (queryTerms.isEmpty()) {
-            return new SearchExecutionResult(0, List.of(), CacheStatus.MISS);
+            return new SearchExecutionResult(0, List.of(), CacheStatus.MISS, indexVersion);
         }
 
         // Hold a single readLock snapshot across candidate lookup, BM25 scoring, and doc retrieval
@@ -66,7 +69,7 @@ public class DefaultSearchService implements SearchService {
                 reader -> executeSearchSnapshot(reader, query, queryTerms, limit)
         );
         searchCacheManager.put(cacheKey, computed);
-        return new SearchExecutionResult(computed.totalHits(), computed.results(), CacheStatus.MISS);
+        return new SearchExecutionResult(computed.totalHits(), computed.results(), CacheStatus.MISS, indexVersion);
     }
 
     private CachedSearchResult executeSearchSnapshot(
