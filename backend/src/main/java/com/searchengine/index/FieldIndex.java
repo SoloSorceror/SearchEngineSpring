@@ -29,6 +29,14 @@ final class FieldIndex {
         return termPostings == null ? Set.of() : Set.copyOf(termPostings.keySet());
     }
 
+    /**
+     * Returns an uncopied view of matching document IDs; callers must hold the index read lock.
+     */
+    Set<Long> rawMatchingDocIds(String term) {
+        Map<Long, Integer> termPostings = postings.get(term);
+        return termPostings == null ? Set.of() : termPostings.keySet();
+    }
+
     int getTermFrequency(String term, long docId) {
         Map<Long, Integer> termPostings = postings.get(term);
         return termPostings == null ? 0 : termPostings.getOrDefault(docId, 0);
