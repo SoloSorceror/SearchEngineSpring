@@ -18,7 +18,7 @@ function renderHighlightedSnippet(snippet, query) {
   );
 }
 
-export default function SearchResults({ executedQuery, totalHits, results, loading, error }) {
+export default function SearchResults({ executedQuery, totalHits, results, loading, error, onSelectDoc }) {
   if (error) {
     return (
       <div className="state-card state-card-error" role="alert">
@@ -56,7 +56,19 @@ export default function SearchResults({ executedQuery, totalHits, results, loadi
 
       <div className="results-list">
         {results.map((item) => (
-          <article key={item.id} className="result-card">
+          <article
+            key={item.id}
+            className="result-card result-card-clickable"
+            role="button"
+            tabIndex={0}
+            onClick={() => onSelectDoc && onSelectDoc(item.id)}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && onSelectDoc) {
+                e.preventDefault();
+                onSelectDoc(item.id);
+              }
+            }}
+          >
             <div className="result-header">
               <h2 className="result-title">{item.title}</h2>
               <div className="result-badges">
@@ -65,6 +77,7 @@ export default function SearchResults({ executedQuery, totalHits, results, loadi
               </div>
             </div>
             <p className="result-snippet">{renderHighlightedSnippet(item.snippet, executedQuery)}</p>
+            <span className="result-open-hint">Click to read full document →</span>
           </article>
         ))}
       </div>

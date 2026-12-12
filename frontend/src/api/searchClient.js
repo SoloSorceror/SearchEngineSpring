@@ -42,6 +42,10 @@ export function uploadDocument({ title, information }) {
   });
 }
 
+export function fetchDocumentById(id) {
+  return requestJson(`/api/docs/${id}`);
+}
+
 export function fetchHealth() {
   return requestJson('/api/health');
 }

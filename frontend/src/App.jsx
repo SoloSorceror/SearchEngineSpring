@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { fetchHealth, searchDocuments } from './api/searchClient';
+import { fetchDocumentById, fetchHealth, searchDocuments } from './api/searchClient';
+import DocumentModal from './components/DocumentModal';
 import SearchBar from './components/SearchBar';
 import SearchResults from './components/SearchResults';
 import TelemetryBar from './components/TelemetryBar';
@@ -17,6 +18,10 @@ export default function App() {
   const [lastMeta, setLastMeta] = useState(null);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [notice, setNotice] = useState('');
+
+  const [selectedDoc, setSelectedDoc] = useState(null);
+  const [docLoading, setDocLoading] = useState(false);
+  const [docError, setDocError] = useState('');
 
   const refreshHealth = useCallback(async () => {
     try {
@@ -56,6 +61,29 @@ export default function App() {
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  const handleSelectDoc = useCallback(async (docId) => {
+    setDocLoading(true);
+    setDocError('');
+    setSelectedDoc(null);
+    try {
+      const data = await fetchDocumentById(docId);
+      setSelectedDoc(data);
+      if (data?.meta) {
+        setLastMeta(data.meta);
+      }
+    } catch (err) {
+      setDocError(err.message || 'Failed to load document');
+    } finally {
+      setDocLoading(false);
+    }
+  }, []);
+
+  const handleCloseDocModal = useCallback(() => {
+    setSelectedDoc(null);
+    setDocError('');
+    setDocLoading(false);
   }, []);
 
   const handleDocumentUploaded = useCallback(
@@ -117,6 +145,7 @@ export default function App() {
           results={results}
           loading={loading}
           error={error}
+          onSelectDoc={handleSelectDoc}
         />
       </main>
 
@@ -124,6 +153,13 @@ export default function App() {
         isOpen={isUploadOpen}
         onClose={() => setIsUploadOpen(false)}
         onUploaded={handleDocumentUploaded}
+      />
+
+      <DocumentModal
+        doc={selectedDoc}
+        loading={docLoading}
+        error={docError}
+        onClose={handleCloseDocModal}
       />
     </div>
   );
