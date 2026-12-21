@@ -1,5 +1,7 @@
 # Full-Text Search Engine (Java + Spring Boot)
 
+[![CI](https://github.com/SoloSorceror/SearchEngineSpring/actions/workflows/ci.yml/badge.svg)](https://github.com/SoloSorceror/SearchEngineSpring/actions/workflows/ci.yml)
+
 A full-text search engine written from scratch in **Java 25 + Spring Boot 4**. It has its own text analysis pipeline, a field-weighted inverted index with **Okapi BM25** ranking, **Trie-based autocomplete**, a custom **L1 LRU cache** backed by an optional **Redis L2 cache**, and a **React + Vite** UI.
 
 For deployment it runs as **two replicated engine nodes behind Nginx**. Each node holds the full index in memory, and writes are propagated to the other node through **Redis Pub/Sub** with a versioned cache epoch. This is replication, not sharding: every node can answer every query on its own.
