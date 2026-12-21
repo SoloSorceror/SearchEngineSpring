@@ -16,7 +16,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Distributed {@link IndexEventBus} backed by Redis Pub/Sub.
+ * Multi-node {@link IndexEventBus} backed by Redis Pub/Sub.
  *
  * <p>On document ingestion, the writing node atomically bumps the cluster index epoch, updates its
  * own in-memory structures immediately for read-your-own-writes consistency, and broadcasts the

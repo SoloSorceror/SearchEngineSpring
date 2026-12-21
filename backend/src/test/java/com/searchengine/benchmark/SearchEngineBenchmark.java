@@ -249,7 +249,7 @@ public final class SearchEngineBenchmark {
             double p99ReductionPct = (1.0 - (sHit.p99Ms / sMiss.p99Ms)) * 100.0;
 
             System.out.println("=================================================================");
-            System.out.println(" Distributed Search Engine - Reproducible Benchmark Report");
+            System.out.println(" Search Engine - Reproducible Benchmark Report");
             System.out.println("=================================================================");
             System.out.printf("Corpus Size          : %,d documents (%,d unique Trie terms)%n",
                     CORPUS_SIZE, trie.getIndexedTermCount());

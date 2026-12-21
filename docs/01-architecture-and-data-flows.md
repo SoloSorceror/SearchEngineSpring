@@ -1,6 +1,6 @@
 # 01 — System Architecture & End-to-End Data Flows
 
-## 1. High-Level System Topology (`v1.0-distributed-batch`)
+## 1. High-Level System Topology (two replicated engine nodes)
 
 ```mermaid
 flowchart TB

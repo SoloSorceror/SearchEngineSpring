@@ -1,6 +1,6 @@
-# Distributed Search Engine — Complete Technical Documentation
+# Full-Text Search Engine — Technical Documentation
 
-Welcome to the complete engineering guide for the **Distributed Search Engine**. Everything in this folder is written so you can understand **every single class, method, algorithm, thread-safety mechanism, React hook, Dockerfile line, and Nginx directive** from first principles — and explain them confidently in Big Tech interviews.
+These are my design notes for the search engine. They walk through the classes, algorithms, thread-safety approach, React components, and the Docker/Nginx setup.
 
 ---
 

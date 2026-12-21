@@ -7,7 +7,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 
 /**
- * Entry point for the Distributed Search Engine backend application.
+ * Entry point for the search engine backend application.
  */
 @SpringBootApplication
 @EnableConfigurationProperties({InstanceProperties.class, CacheProperties.class})

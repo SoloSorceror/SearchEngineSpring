@@ -15,7 +15,7 @@
     <artifactId>search-engine-backend</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <name>search-engine-backend</name>
-    <description>Distributed Search Engine Backend built with Spring Boot 4 and Java 25</description>
+    <description>Full-Text Search Engine Backend built with Spring Boot 4 and Java 25</description>
 
     <properties>
         <java.version>25</java.version>

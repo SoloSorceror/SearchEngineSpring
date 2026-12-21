@@ -1,12 +1,16 @@
-# Distributed Search Engine
+# Full-Text Search Engine (Java + Spring Boot)
 
-A modular, full-stack distributed search engine built from scratch in **Java 25 + Spring Boot 4**, featuring **field-weighted Okapi BM25 ranking**, **Hybrid Trie autocomplete**, **snapshot-locked in-memory indexing (`ReentrantReadWriteLock`)**, a custom **O(1) L1 LRU cache**, **fail-open Redis L2 caching**, **Redis Pub/Sub live multi-node sync with O(1) versioned cache epochs**, **Nginx load balancing across 2 engine containers**, and a **React 19 + Vite** UI with live node telemetry.
+A full-text search engine written from scratch in **Java 25 + Spring Boot 4**. It has its own text analysis pipeline, a field-weighted inverted index with **Okapi BM25** ranking, **Trie-based autocomplete**, a custom **L1 LRU cache** backed by an optional **Redis L2 cache**, and a **React + Vite** UI.
+
+For deployment it runs as **two replicated engine nodes behind Nginx**. Each node holds the full index in memory, and writes are propagated to the other node through **Redis Pub/Sub** with a versioned cache epoch. This is replication, not sharding: every node can answer every query on its own.
+
+> **Project history:** I developed this project in a local Git repository (Nov–Dec 2026) and pushed it to GitHub when I created this repo on Dec 12, 2026. That is why the early commits are close together. Later changes are committed here as I make them; see [CHANGELOG.md](./CHANGELOG.md).
 
 ## Key Engineering Highlights
 
 - **From-Scratch Search Core (Framework-Free Java):** Custom text analysis pipeline (`RegexTokenizer` → `LowercaseFilter` → `StopWordFilter` → `SimpleStemmerFilter`), field-weighted inverted index (`TITLE` 2.5× / `BODY` 1.0×), Okapi BM25 scoring (`k1=1.5`, `b=0.75`), and contextual snippet generation.
 - **Hybrid Trie Autocomplete:** Indexes natural unstemmed words and weighted full titles (`title phrase: 5`, `title word: 3`, `body word: 1`) with bounded DFS + Min-Heap Top-K extraction and multi-word tail fallback.
-- **Lock-Contention-Free Concurrency:** `ReentrantReadWriteLock` protects concurrent index mutations while `withReadLock` exposes an internal lock-free `UnlockedSnapshotReader` view—eliminating per-term re-entrant CAS lock traffic and lifting 32R+4W throughput **23×** (from 928 to 21,420 ops/sec).
+- **Reduced Read-Lock Contention:** `ReentrantReadWriteLock` protects index mutations. My first version re-acquired the read lock for every term lookup inside a query (nested re-entrant locking), which caused heavy CAS contention. `withReadLock` now takes the lock once and hands the query an internal `UnlockedSnapshotReader` view. In my local stress test (32 readers + 4 writers) this raised throughput from 928 to 21,420 ops/sec.
 - **Two-Tier Caching + O(1) Global Invalidation:** Custom `HashMap` + doubly-linked-list L1 LRU cache with lazy TTL paired with fail-open Redis L2 JSON caching and automatic L2→L1 promotion. Atomic Redis `INCR` index epochs (`search:v{N}:query:limit`) invalidate stale L2 entries in **O(1)** without blocking `FLUSHDB`/`KEYS *`.
 - **Live Multi-Node Sync & Failover:** Pluggable `IndexEventBus` supporting `redis` (default in Docker Compose—live Redis Pub/Sub broadcast across replicas with read-your-own-writes), `local` (single-node dev), and `batch` (zero-downtime rolling restart). Nginx round-robins across `engine-1` and `engine-2` with automatic upstream failover.
 - **Interactive React UI:** Debounced Trie autocomplete (`AbortController` + keyboard navigation), highlighted BM25 result cards, full document viewer modal (`GET /api/docs/{id}`), live upload modal, and a real-time telemetry bar (`servedBy`, `cacheStatus`, `latencyMs`, `indexVersion`, indexed/DB counts).
@@ -15,15 +19,17 @@ A modular, full-stack distributed search engine built from scratch in **Java 25 
 
 ## Performance Benchmarks
 
-Measured locally on **Java 25** against a reproducible **5,000-document corpus** (10,943 unique Trie terms) using [`scripts/run-benchmark.ps1`](./scripts/run-benchmark.ps1):
+Measured on my laptop with **Java 25** against a reproducible **5,000-document corpus** (10,943 unique Trie terms) using [`scripts/run-benchmark.ps1`](./scripts/run-benchmark.ps1).
+
+> **What these numbers measure:** the benchmark ([`SearchEngineBenchmark.java`](./backend/src/test/java/com/searchengine/benchmark/SearchEngineBenchmark.java)) calls the service layer directly, **in-process**. It does not include HTTP, Nginx, JSON serialization, or Redis network round-trips. The "L1 hit" row is a lookup in the in-memory LRU cache. End-to-end HTTP latency is higher and is not measured here yet.
 
 | Workload | Metric | Result |
 | :--- | :--- | :--- |
 | **Corpus Indexing** (5,000 docs: Index + Trie) | Total Time / Throughput | **295 ms** (**~16,958 docs/sec**) |
-| **BM25 Full-Text Search (Cache MISS)** | p50 / p95 / p99 / QPS | **1.95 ms** / **2.56 ms** / **3.12 ms** / **500 QPS** |
-| **BM25 Full-Text Search (L1 LRU HIT)** | p50 / p99 / QPS | **0.0006 ms** / **0.0010 ms** (**99.97% p99 reduction**) |
+| **BM25 search, in-process (cache miss)** | p50 / p95 / p99 / QPS | **1.95 ms** / **2.56 ms** / **3.12 ms** / **500 QPS** |
+| **BM25 search, in-process (in-memory L1 hit)** | p50 / p99 | **0.0006 ms** / **0.0010 ms** |
 | **Hybrid Trie Autocomplete (Cache MISS)** | p50 / p99 / QPS | **0.021 ms** / **0.038 ms** (**66,410 QPS**) |
-| **Concurrent Mixed Load (32 Readers + 4 Writers)** | 32,400 ops (zero errors/deadlocks) | **21,420 ops/sec** (1.51 s — **23×** faster after eliminating nested read-lock CAS contention) |
+| **Concurrent Mixed Load (32 Readers + 4 Writers)** | 32,400 ops, no errors or deadlocks | **21,420 ops/sec** (was 928 ops/sec before the nested read-lock fix) |
 
 Reproduce anytime:
 ```powershell
@@ -44,7 +50,7 @@ Reproduce anytime:
 
 ---
 
-## Run Full Distributed Stack (Nginx + 2 Engines + Redis + PostgreSQL + React UI)
+## Run the Replicated Stack (Nginx + 2 Engines + Redis + PostgreSQL + React UI)
 
 ### 1. Build & Launch All 5 Containers
 ```powershell
@@ -90,6 +96,15 @@ npm install
 npm run dev
 ```
 - **Frontend UI:** http://localhost:5173 (proxies `/api/*` automatically to `http://localhost:8080`)
+
+---
+
+## Limitations and Next Steps
+
+- **No sharding:** each engine node keeps the full index in memory, so index size is limited by one node's RAM. Partitioning the index across nodes is the next big step.
+- **Small corpus:** tested with 5,000 documents. Behaviour at millions of documents is untested.
+- **Benchmarks are in-process and local:** I still need to add an end-to-end HTTP load test through Nginx (k6).
+- **Simple stemmer:** a rule-based English suffix stripper, not Porter/Snowball.
 
 ---
 

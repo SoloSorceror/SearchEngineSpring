@@ -105,7 +105,7 @@ export default function App() {
       <header className="topbar">
         <div className="topbar-inner">
           <div>
-            <h1 className="brand-title">Distributed Search Engine</h1>
+            <h1 className="brand-title">Search Engine</h1>
             <p className="brand-subtitle">BM25 Ranking · Hybrid Trie Autocomplete · Two-Tier Caching</p>
           </div>
           <button type="button" className="btn btn-primary" onClick={() => setIsUploadOpen(true)}>
